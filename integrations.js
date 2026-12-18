@@ -1,0 +1,8 @@
+/** Production connection seam. Disabled deliberately; never use demo identity as authorization. */
+export const serviceConfig=Object.freeze({mode:'prototype',apiBase:'/api',emailEnabled:false,wechatOpenEnabled:false,wechatMpEnabled:false,amapEnabled:false});
+export class ServiceNotConfigured extends Error {constructor(service){super(`${service}尚未配置`);this.code='SERVICE_NOT_CONFIGURED'}}
+export function wechatChannel(ua){if(/MicroMessenger/i.test(ua))return 'mp';if(/Android|iPhone|iPad|Mobile/i.test(ua))return 'email-fallback';return 'open'}
+export function createApi(config=serviceConfig){
+ async function request(path,method='GET',body){if(config.mode!=='production')throw new ServiceNotConfigured('真实后端');const r=await fetch(config.apiBase+path,{method,credentials:'same-origin',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});if(!r.ok){const e=new Error('服务暂不可用，请重试');e.status=r.status;throw e}return r.json()}
+ return {sendEmail:email=>{if(!config.emailEnabled)throw new ServiceNotConfigured('邮件服务');return request('/auth/email/send','POST',{email})},verifyEmail:(challengeId,code)=>request('/auth/email/verify','POST',{challengeId,code}),photos:query=>request('/photos?'+new URLSearchParams(query)),photo:id=>request('/photos/'+encodeURIComponent(id)),savePhoto:(id,data)=>request('/photos/'+encodeURIComponent(id),'PATCH',data),comment:(id,text,rootId)=>request('/photos/'+encodeURIComponent(id)+'/comments','POST',{text,rootId}),friend:(id,action)=>request('/friends/'+encodeURIComponent(id)+'/'+action,'POST'),notifications:()=>request('/notifications')};
+}
